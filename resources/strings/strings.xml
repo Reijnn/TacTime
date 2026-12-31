@@ -1,12 +1,37 @@
 <strings>
     <string id="AppName">TacTime</string>
-    <string id="ShowTitle" scope="settings">Time</string>
-    <string id="ShowLocal" scope="settings">Local</string>
-    <string id="ShowZulu" scope="settings">Zulu</string>
-    <string id="ColorTitle" scope="settings">Color</string>
-    <string id="White" scope="settings">White</string>
-    <string id="Green" scope="settings">Green</string>
-    <string id="Amber" scope="settings">Amber</string>
-    <string id="Red" scope="settings">Red</string>
-    <string id="Blue" scope="settings">Blue</string>
+    <string id="showTitle" scope="settings">Time</string>
+    <string id="show0" scope="settings">Local</string>
+    <string id="show1" scope="settings">Zulu</string>
+    <string id="show2" scope="settings">Both</string>
+    <string id="colorTitle" scope="settings">Color</string>
+    <string id="color0" scope="settings">White</string>
+    <string id="color1" scope="settings">Green</string>
+    <string id="color2" scope="settings">Amber</string>
+    <string id="color3" scope="settings">Red</string>
+    <string id="color4" scope="settings">Blue</string>
+    <string id="color5" scope="settings">Cyan</string>
+    <string id="precisionTitle" scope="settings">MGRS digits</string>
+    <string id="precision0" scope="settings">8 (10 m)</string>
+    <string id="precision1" scope="settings">4 (1 km)</string>
+    <string id="precision2" scope="settings">6 (100 m)</string>
+    <string id="precision3" scope="settings">10 (1 m)</string>
+    <string id="formatTitle" scope="settings">Coordinates</string>
+    <string id="format0" scope="settings">MGRS</string>
+    <string id="format1" scope="settings">UTM</string>
+    <string id="format2" scope="settings">Decimal degrees</string>
+    <string id="format3" scope="settings">DMS</string>
+    <string id="gpsTitle" scope="settings">GPS</string>
+    <string id="gps0" scope="settings">Continuous</string>
+    <string id="gps1" scope="settings">Single fix</string>
+    <string id="gps2" scope="settings">Off</string>
+    <string id="buzzTitle" scope="settings">Fix vibration</string>
+    <string id="buzz0" scope="settings">On</string>
+    <string id="buzz1" scope="settings">Off</string>
+    <string id="ageTitle" scope="settings">Position age</string>
+    <string id="age0" scope="settings">On</string>
+    <string id="age1" scope="settings">Off</string>
+    <string id="nightTitle" scope="settings">Night mode</string>
+    <string id="night0" scope="settings">Off</string>
+    <string id="night1" scope="settings">On</string>
 </strings>

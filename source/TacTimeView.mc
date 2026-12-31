@@ -1,85 +1,169 @@
 import Toybox.Attention;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Full screen when the glance is opened
 class TacTimeView extends WatchUi.View {
     private var _timer as Timer.Timer = new Timer.Timer();
     private var _buzzed as Boolean = false;
+    private var _active as Boolean = false;
+    private var _visible as Boolean = false;
+    private var _hadLive as Boolean = false;
+    private var _mode as Number = -1;
+    private var _held as Position.Info or Null;
+    var current as Position.Info or Null;
 
     function initialize() {
         View.initialize();
     }
 
     function onShow() as Void {
-        _timer.start(method(:tick), 1000, true);
-        _buzzed = false;
-        // All satellite systems, with multi-band where the watch has it, for a faster and more accurate fix.
-        // shortcut: watches below API 3.3.6 keep the default (GPS only), use :constellations if that matters
-        if (Position has :hasConfigurationSupport) {
-            var configs = [Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5, Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1];
-            for (var i = 0; i < configs.size(); i++) {
-                if (Position.hasConfigurationSupport(configs[i])) {
-                    Position.enableLocationEvents({:acquisitionType => Position.LOCATION_CONTINUOUS, :configuration => configs[i]}, method(:onPosition));
-                    return;
-                }
-            }
+        _visible = true;
+        configure();
+    }
+
+    function configure() as Void {
+        if (!_visible) { return; }
+        var mode = setting("gps");
+        if (mode != _mode) {
+            stopGps();
+            _mode = mode;
+            _held = null;
+            _buzzed = false;
+            _hadLive = false;
         }
-        Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
+        if (!_active && mode != 2 && _held == null) {
+            _active = true;
+            startGps(method(:onPosition));
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function stopGps() as Void {
+        if (_active) {
+            _active = false;
+            Position.enableLocationEvents(Position.LOCATION_DISABLE, null);
+        }
     }
 
     function onHide() as Void {
+        _visible = false;
         _timer.stop();
-        Position.enableLocationEvents(Position.LOCATION_DISABLE, null);
+        stopGps();
     }
 
-    // onUpdate reads the fix via Position.getInfo(); the callback redraws and buzzes once when the fix becomes good
     function onPosition(info as Position.Info) as Void {
-        if (!_buzzed && info.accuracy == Position.QUALITY_GOOD && Attention has :vibrate) {
-            Attention.vibrate([new Attention.VibeProfile(50, 300)]);
-            _buzzed = true;
+        if (!_active) { return; }
+        var q = quality(info.accuracy, valid(info.position), fixAge(info.when, Time.now().value()));
+        if (q >= Position.QUALITY_POOR) { _hadLive = true; }
+        if (q == Position.QUALITY_GOOD) {
+            if (!_buzzed && setting("buzz") == 1 && Attention has :vibrate) {
+                Attention.vibrate([new Attention.VibeProfile(50, 300)]);
+                _buzzed = true;
+            }
+            if (_mode == 1) {
+                _held = info;
+                stopGps();
+            }
         }
         WatchUi.requestUpdate();
     }
 
     function tick() as Void {
-        WatchUi.requestUpdate();
+        if (_visible) { WatchUi.requestUpdate(); }
     }
 
     function onUpdate(dc as Dc) as Void {
-        var w = dc.getWidth() / 2;
-        var h = dc.getHeight() / 2;
+        var now = Time.now();
+        var info = _held == null ? Position.getInfo() : _held as Position.Info;
+        current = info;
+        var age = fixAge(info.when, now.value());
+        var q = quality(info.accuracy, valid(info.position), age);
+        if (!_active && q > 0) { q = 1; }
+        var searching = _active && q < 2;
+        var status = _held != null ? "HELD" : (_mode == 2 ? "GPS OFF" :
+            (searching ? (_hadLive ? "LOST" : "SEARCH") : ["","","POOR","FAIR","GOOD"][q]));
+        if (q == 1) {
+            if (_held == null) { status += " LAST"; }
+            if (setting("age") == 1) { status += " " + ageText(age); }
+        }
+        // GPS callbacks drive live updates. Blink only while acquiring.
+        var delay = 60 - now.value() % 60;
+        if (q == 1 && age >= 0 && setting("age") == 1) {
+            var untilAge = 60 - age % 60;
+            if (untilAge < delay) { delay = untilAge; }
+        }
+        if (_visible) {
+            _timer.stop();
+            _timer.start(method(:tick), searching ? 1000 : delay * 1000, false);
+        }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         var sub = (WatchUi has :getSubscreen) ? WatchUi.getSubscreen() : null;
-        // Instinct-style screens have a round subscreen at the top; center the text below it
-        if (sub != null) {
-            h = (sub.y + sub.height + dc.getHeight()) / 2;
-        }
-        drawFixBar(dc, sub, Position.getInfo().accuracy);
-        var justify = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var gap = centerGap(dc);
-        drawDtg(dc, w, h - gap - dc.getFontHeight(Graphics.FONT_MEDIUM) / 2, Graphics.FONT_MEDIUM, justify);
-        drawMgrs(dc, w, h + gap + dc.getFontHeight(Graphics.FONT_SMALL) / 2, Graphics.FONT_SMALL, justify);
+        drawFixBar(dc, sub, q, searching);
+        var grid = q == 0 ? "NO FIX" : coordinates(info.position, setting("format"), setting("precision"));
+        var show = setting("show");
+        render(dc, sub, dtg(now, show == 0), show == 2 ? dtg(now, true) : null, grid, status, q >= 2);
     }
+}
+
+function render(dc as Dc, sub as Graphics.BoundingBox or Null, primary as String,
+                secondary as String or Null, grid as String, status as String, live as Boolean) as Void {
+    var w = dc.getWidth();
+    var top = sub == null ? 0 : sub.y + sub.height;
+    var h = dc.getHeight() - top;
+    var y = top + h / 2;
+    var gap = centerGap(dc);
+    var step = (h / 2 - gap) * 2 / 5;
+    var color = setting("color");
+    var muted = Graphics.COLOR_LT_GRAY;
+    var width = w * 9 / 10;
+    if (secondary != null) {
+        centered(dc, sub, secondary, y-gap-step*3/2, w*3/4, step, muted);
+    }
+    centered(dc, sub, primary, y-gap-step/2, width, secondary == null ? step*3/2 : step, color);
+    var split = coordinateBreak(grid);
+    if (split != null) {
+        var row = (h / 2 - gap) * 3 / 10;
+        centered(dc, sub, grid.substring(0, split), y+gap+row/2, width, row, live ? color : muted);
+        centered(dc, sub, grid.substring(split, grid.length()), y+gap+3*row/2, width*9/10, row, live ? color : muted);
+        centered(dc, sub, status, y+gap+5*row/2, w*3/5, row, muted);
+        return;
+    }
+    centered(dc, sub, grid, y+gap+step/2, width, step, live ? color : muted);
+    centered(dc, sub, status, y+gap+step*3/2, w*7/10, step*3/4, muted);
+}
+
+// Draws a centered line, narrowed on round screens to what fits inside the GPS ring at that height.
+function centered(dc as Dc, sub as Graphics.BoundingBox or Null, text as String, y as Number, width as Number,
+                  height as Number, color as Number) as Void {
+    var w = dc.getWidth();
+    if (sub == null && System.getDeviceSettings().screenShape != System.SCREEN_SHAPE_RECTANGLE) {
+        var r = w / 2 - w / 40 - 3;
+        // Digits fill about two thirds of the font height
+        var edge = (y - dc.getHeight() / 2).abs() + height / 3;
+        var fit = edge < r ? (2 * Math.sqrt(r * r - edge * edge)).toNumber() : 0;
+        if (fit < width) { width = fit; }
+    }
+    line(dc, text, w / 2, y, width, height, color, false);
 }
 
 // GPS quality in 4 steps, one per Position.QUALITY level (the SDK gives no satellite count).
 // Filled steps are thick and colored by the current level, empty steps thin.
 // Round screens get a ring along the edge, Instinct-style screens a ring inside the subscreen, rectangles a bar at the bottom.
-function drawFixBar(dc as Dc, sub as Graphics.BoundingBox or Null, accuracy as Number) as Void {
+function drawFixBar(dc as Dc, sub as Graphics.BoundingBox or Null, accuracy as Number, searching as Boolean) as Void {
     var w = dc.getWidth();
     var pen = w / 40;
     var colors = [Graphics.COLOR_RED, Graphics.COLOR_ORANGE, Graphics.COLOR_YELLOW, Graphics.COLOR_GREEN];
     var color = colors[accuracy > 0 ? accuracy - 1 : 0];
     // Without a live fix the next step blinks, to show it is still searching
     var lit = accuracy;
-    if (accuracy < Position.QUALITY_POOR && Time.now().value() % 2 == 0) {
+    if (searching && Time.now().value() % 2 == 0) {
         lit++;
     }
     var rect = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_RECTANGLE;
@@ -96,7 +180,7 @@ function drawFixBar(dc as Dc, sub as Graphics.BoundingBox or Null, accuracy as N
     for (var i = 0; i < 4; i++) {
         var on = i < lit;
         var p = on ? pen : (pen / 3 > 1 ? pen / 3 : 1);
-        dc.setColor(barColor(on ? color : Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(ink(on ? color : Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         if (rect) {
             dc.fillRectangle(i * w / 4 + pen, dc.getHeight() - p, w / 4 - 2 * pen, p);
         } else {
@@ -105,17 +189,6 @@ function drawFixBar(dc as Dc, sub as Graphics.BoundingBox or Null, accuracy as N
         }
     }
     dc.setPenWidth(1);
-}
-
-(:color)
-function barColor(c as Number) as Number {
-    return c;
-}
-
-// 1-bit screens draw these colors black, so the bar is all white there and only the step thickness shows the level
-(:mono)
-function barColor(c as Number) as Number {
-    return Graphics.COLOR_WHITE;
 }
 
 // Space between the two lines, above and below the center
