@@ -1,17 +1,60 @@
 <settings>
-    <setting propertyKey="@Properties.show" title="@Strings.ShowTitle">
+    <setting propertyKey="@Properties.show" title="@Strings.showTitle">
         <settingConfig type="list">
-            <listEntry value="0">@Strings.ShowLocal</listEntry>
-            <listEntry value="1">@Strings.ShowZulu</listEntry>
+            <listEntry value="0">@Strings.show0</listEntry>
+            <listEntry value="1">@Strings.show1</listEntry>
+            <listEntry value="2">@Strings.show2</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.color" title="@Strings.ColorTitle">
+    <setting propertyKey="@Properties.color" title="@Strings.colorTitle">
         <settingConfig type="list">
-            <listEntry value="16777215">@Strings.White</listEntry>
-            <listEntry value="65280">@Strings.Green</listEntry>
-            <listEntry value="16755200">@Strings.Amber</listEntry>
-            <listEntry value="16711680">@Strings.Red</listEntry>
-            <listEntry value="43775">@Strings.Blue</listEntry>
+            <listEntry value="16777215">@Strings.color0</listEntry>
+            <listEntry value="65280">@Strings.color1</listEntry>
+            <listEntry value="16755200">@Strings.color2</listEntry>
+            <listEntry value="16711680">@Strings.color3</listEntry>
+            <listEntry value="43775">@Strings.color4</listEntry>
+            <listEntry value="65535">@Strings.color5</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.precision" title="@Strings.precisionTitle">
+        <settingConfig type="list">
+            <listEntry value="8">@Strings.precision0</listEntry>
+            <listEntry value="4">@Strings.precision1</listEntry>
+            <listEntry value="6">@Strings.precision2</listEntry>
+            <listEntry value="10">@Strings.precision3</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.format" title="@Strings.formatTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.format0</listEntry>
+            <listEntry value="1">@Strings.format1</listEntry>
+            <listEntry value="2">@Strings.format2</listEntry>
+            <listEntry value="3">@Strings.format3</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.gps" title="@Strings.gpsTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.gps0</listEntry>
+            <listEntry value="1">@Strings.gps1</listEntry>
+            <listEntry value="2">@Strings.gps2</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.buzz" title="@Strings.buzzTitle">
+        <settingConfig type="list">
+            <listEntry value="1">@Strings.buzz0</listEntry>
+            <listEntry value="0">@Strings.buzz1</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.age" title="@Strings.ageTitle">
+        <settingConfig type="list">
+            <listEntry value="1">@Strings.age0</listEntry>
+            <listEntry value="0">@Strings.age1</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.night" title="@Strings.nightTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.night0</listEntry>
+            <listEntry value="1">@Strings.night1</listEntry>
         </settingConfig>
     </setting>
 </settings>
